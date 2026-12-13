@@ -1,0 +1,200 @@
+-- Vice Loader: PC / Mobile
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local Workspace = game:GetService("Workspace")
+
+local PC_URL = "https://raw.githubusercontent.com/LuxFixArteria/Scripts/refs/heads/main/Script%20V2"
+local MOBILE_URL = "https://raw.githubusercontent.com/LuxFixArteria/Scripts/refs/heads/main/BETAMOBILE"
+
+local function guiParent()
+    if type(gethui) == "function" then
+        local ok, result = pcall(gethui)
+        if ok and result then
+            return result
+        end
+    end
+
+    local ok = pcall(function()
+        local probe = Instance.new("ScreenGui")
+        probe.Parent = CoreGui
+        probe:Destroy()
+    end)
+
+    if ok then
+        return CoreGui
+    end
+
+    return Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local parent = guiParent()
+local previous = parent:FindFirstChild("ViceLoader")
+if previous then
+    previous:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ViceLoader"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 9999
+gui.Parent = parent
+
+local background = Instance.new("Frame")
+background.Size = UDim2.fromScale(1, 1)
+background.BackgroundColor3 = Color3.fromRGB(9, 6, 18)
+background.BackgroundTransparency = 0.25
+background.BorderSizePixel = 0
+background.Parent = gui
+
+local panel = Instance.new("Frame")
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.Size = UDim2.fromOffset(400, 280)
+panel.BackgroundColor3 = Color3.fromRGB(20, 13, 30)
+panel.BorderSizePixel = 0
+panel.ClipsDescendants = true
+panel.Parent = background
+
+local function round(object, radius)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, radius)
+    corner.Parent = object
+end
+
+round(panel, 16)
+
+local outline = Instance.new("UIStroke")
+outline.Color = Color3.fromRGB(130, 73, 125)
+outline.Transparency = 0.25
+outline.Parent = panel
+
+local scale = Instance.new("UIScale")
+scale.Parent = panel
+
+local viewportConnection
+local cameraConnection
+
+local function updateScale()
+    local camera = Workspace.CurrentCamera
+    if not camera then
+        return
+    end
+
+    local viewport = camera.ViewportSize
+    scale.Scale = math.max(
+        0.1,
+        math.min(1, (viewport.X - 24) / 400, (viewport.Y - 24) / 280)
+    )
+end
+
+local function bindCamera()
+    if viewportConnection then
+        viewportConnection:Disconnect()
+        viewportConnection = nil
+    end
+
+    local camera = Workspace.CurrentCamera
+    if camera then
+        viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+    end
+
+    updateScale()
+end
+
+cameraConnection = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+bindCamera()
+
+gui.Destroying:Connect(function()
+    if viewportConnection then
+        viewportConnection:Disconnect()
+    end
+    if cameraConnection then
+        cameraConnection:Disconnect()
+    end
+end)
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 105)
+header.BackgroundColor3 = Color3.new(1, 1, 1)
+header.BorderSizePixel = 0
+header.Parent = panel
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(105, 38, 135)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(221, 65, 139)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 157, 111)),
+})
+gradient.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Position = UDim2.fromOffset(24, 14)
+title.Size = UDim2.new(1, -48, 0, 48)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBlack
+title.Text = "VICE"
+title.TextColor3 = Color3.fromRGB(255, 245, 251)
+title.TextSize = 38
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Position = UDim2.fromOffset(27, 62)
+subtitle.Size = UDim2.new(1, -54, 0, 20)
+subtitle.BackgroundTransparency = 1
+subtitle.Font = Enum.Font.GothamBold
+subtitle.Text = "FBI RAID DEFENSE  /  SELECT PLATFORM"
+subtitle.TextColor3 = Color3.fromRGB(255, 225, 238)
+subtitle.TextSize = 10
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Parent = header
+
+local function makeButton(text, y, color)
+    local button = Instance.new("TextButton")
+    button.Position = UDim2.new(0, 24, 0, y)
+    button.Size = UDim2.new(1, -48, 0, 50)
+    button.BackgroundColor3 = color
+    button.BorderSizePixel = 0
+    button.Font = Enum.Font.GothamBold
+    button.Text = text
+    button.TextColor3 = Color3.fromRGB(255, 245, 251)
+    button.TextSize = 15
+    button.Parent = panel
+    round(button, 9)
+    return button
+end
+
+local pc = makeButton("PC", 130, Color3.fromRGB(196, 53, 121))
+local mobile = makeButton("MOBILE", 195, Color3.fromRGB(80, 48, 101))
+local loading = false
+
+local function loadVersion(url)
+    if loading then
+        return
+    end
+
+    loading = true
+    gui:Destroy()
+
+    local ok, err = pcall(function()
+        local source = game:HttpGet(url)
+        local chunk, compileError = loadstring(source)
+        if not chunk then
+            error(compileError or "Failed to compile script")
+        end
+        chunk()
+    end)
+
+    if not ok then
+        warn("[Vice Loader] " .. tostring(err))
+    end
+end
+
+pc.Activated:Connect(function()
+    loadVersion(PC_URL)
+end)
+
+mobile.Activated:Connect(function()
+    loadVersion(MOBILE_URL)
+end)
